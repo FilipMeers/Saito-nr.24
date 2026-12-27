@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Appartement Reserveringen</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Toast meldingen -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">Appartement Reserveringen</h1>
+          <div class="flex items-center gap-2 mt-0.5 flex-wrap">
+            <p class="text-xs text-slate-500">Familieplanning &amp; beschikbaarheid</p>
+            <span id="sync-status-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+              <span id="sync-status-dot" class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+              <span id="sync-status-text">Verbinden...</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modus schakelaar -->
+      <div class="inline-flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200 self-start sm:self-auto">
+        <button id="mode-requester-btn" type="button" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-indigo-700 shadow-sm">
+          Aanvrager (Kinderen)
+        </button>
+        <button id="mode-admin-btn" type="button" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 flex items-center gap-1.5">
+          Beheerder (Eigenaar)
+          <span id="pending-badge" class="hidden px-1.5 py-0.5 text-[10px] font-bold bg-amber-500 text-white rounded-full">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hoofdinhoud -->
+  <main class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 flex-1">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Linkerkolom: Maandkalender -->
+      <section class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <!-- Kalender header -->
+        <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <button id="prev-month-btn" type="button" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 transition-colors" aria-label="Vorige maand">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <h2 id="calendar-month-title" class="text-base sm:text-lg font-bold text-slate-900 capitalize min-w-[150px] text-center"></h2>
+            <button id="next-month-btn" type="button" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 transition-colors" aria-label="Volgende maand">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="today-btn" type="button" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">
+              Vandaag
+            </button>
+            <div class="flex items-center gap-3 text-[11px] text-slate-600 pl-1">
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Goedgekeurd</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>In aanvraag</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Bezet</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Selectie hint -->
+        <div id="selection-hint-bar" class="hidden bg-indigo-50 border-b border-indigo-100 px-4 py-2 flex items-center justify-between gap-2 text-xs text-indigo-800">
+          <span id="selection-hint-text" class="font-medium"></span>
+          <button id="clear-selection-btn" type="button" class="font-semibold underline hover:text-indigo-950 shrink-0">Wissen</button>
+        </div>
+
+        <!-- Weekdagen -->
+        <div class="grid grid-cols-7 bg-slate-50 border-b border-slate-200 text-center text-[11px] font-semibold text-slate-500 uppercase tracking-wide">
+          <div class="py-2">Ma</div>
+          <div class="py-2">Di</div>
+          <div class="py-2">Wo</div>
+          <div class="py-2">Do</div>
+          <div class="py-2">Vr</div>
+          <div class="py-2">Za</div>
+          <div class="py-2">Zo</div>
+        </div>
+
+        <!-- Dagen grid -->
+        <div id="calendar-grid" class="grid grid-cols-7 gap-px bg-slate-200"></div>
+      </section>
+
+      <!-- Rechterkolom: Formulieren & Overzicht -->
+      <aside class="lg:col-span-4 flex flex-col gap-6">
+
+        <!-- Aanvrager paneel -->
+        <div id="requester-panel" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Periode aanvragen</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Klik een aankomst- en vertrekdatum aan in de kalender of vul ze hieronder in.</p>
+          </div>
+
+          <form id="request-form" class="space-y-3">
+            <div>
+              <label for="req-name" class="block text-xs font-semibold text-slate-700 mb-1">Naam / Wie gaat erheen?</label>
+              <input id="req-name" type="text" required placeholder="Bijv. Sanne & Pieter" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="req-start" class="block text-xs font-semibold text-slate-700 mb-1">Aankomst</label>
+                <input id="req-start" type="date" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+              </div>
+              <div>
+                <label for="req-end" class="block text-xs font-semibold text-slate-700 mb-1">Vertrek</label>
+                <input id="req-end" type="date" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+              </div>
+            </div>
+
+            <div>
+              <label for="req-guests" class="block text-xs font-semibold text-slate-700 mb-1">Aantal personen</label>
+              <input id="req-guests" type="number" min="1" max="12" value="2" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+            </div>
+
+            <div>
+              <label for="req-note" class="block text-xs font-semibold text-slate-700 mb-1">Opmerking (optioneel)</label>
+              <textarea id="req-note" rows="2" placeholder="Bijv. late aankomst, kinderbedje..." class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 resize-none"></textarea>
+            </div>
+
+            <div id="req-overlap-warning" class="hidden p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+              <span id="req-overlap-text"></span>
+            </div>
+
+            <button id="req-submit-btn" type="submit" class="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-xl shadow-sm transition-colors">
+              Aanvraag indienen
+            </button>
+          </form>
+        </div>
+
+        <!-- Overzicht voor aanvrager -->
+        <div id="requester-overview" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+          <h3 class="text-sm font-bold text-slate-900">Geplande periodes</h3>
+          <div id="requester-bookings-list" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- Beheerder paneel -->
+        <div id="admin-panel" class="hidden flex-col gap-6">
+          <!-- Openstaande aanvragen -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-bold text-slate-900">Openstaande aanvragen</h3>
+              <span id="pending-count-pill" class="px-2 py-0.5 text-xs font-bold bg-amber-100 text-amber-800 rounded-full">0</span>
+            </div>
+            <div id="pending-list" class="space-y-2.5 max-h-72 overflow-y-auto pr-1"></div>
+          </div>
+
+          <!-- Zelf blokkeren -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Periode bezet markeren</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Voor eigen verblijf, onderhoud of verhuur aan derden.</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-quick-title="Eigen verblijf" class="quick-title-btn px-2.5 py-1 text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors">Eigen verblijf</button>
+              <button type="button" data-quick-title="Onderhoud" class="quick-title-btn px-2.5 py-1 text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors">Onderhoud</button>
+              <button type="button" data-quick-title="Verhuur" class="quick-title-btn px-2.5 py-1 text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors">Verhuur</button>
+            </div>
+            <form id="block-form" class="space-y-3">
+              <div>
+                <label for="block-title" class="block text-xs font-semibold text-slate-700 mb-1">Reden / Omschrijving</label>
+                <input id="block-title" type="text" required placeholder="Bijv. Eigen verblijf" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label for="block-start" class="block text-xs font-semibold text-slate-700 mb-1">Van</label>
+                  <input id="block-start" type="date" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500" />
+                </div>
+                <div>
+                  <label for="block-end" class="block text-xs font-semibold text-slate-700 mb-1">T/m</label>
+                  <input id="block-end" type="date" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500" />
+                </div>
+              </div>
+              <div>
+                <label for="block-note" class="block text-xs font-semibold text-slate-700 mb-1">Notitie (optioneel)</label>
+                <input id="block-note" type="text" placeholder="Bijv. schilderwerk..." class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500" />
+              </div>
+              <button type="submit" class="w-full py-2.5 px-4 bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-colors">
+                Markeer als bezet
+              </button>
+            </form>
+          </div>
+
+          <!-- Alle boekingen beheren -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-slate-900">Alle boekingen</h3>
+              <button id="reset-demo-btn" type="button" class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800">Herstel demo</button>
+            </div>
+            <div id="all-bookings-list" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+
+      </aside>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200 bg-white mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <span id="footer-sync-info">Realtime gesynchroniseerd met Firebase Cloud Firestore (alle toestellen zien direct dezelfde status).</span>
+      <span>Directe beheerdersmodus actief (geen pincode vereist)</span>
+    </div>
+  </footer>
+
+  <!-- PIN Modal -->
+  <div id="pin-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full p-6 space-y-4 animate-fade-in">
+      <div class="flex items-start justify-between">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Beheerdersmodus</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Voer de pincode in (demo: <strong>1234</strong>)</p>
+        </div>
+        <button id="pin-cancel-x" type="button" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form id="pin-form" class="space-y-3">
+        <input id="pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="Pincode" class="w-full px-4 py-2.5 text-center text-lg tracking-widest rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+        <p id="pin-error" class="hidden text-xs text-rose-600 font-medium text-center">Onjuiste pincode. Probeer 1234.</p>
+        <div class="flex gap-2">
+          <button id="pin-cancel-btn" type="button" class="flex-1 py-2 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-xl transition-colors">Annuleren</button>
+          <button type="submit" class="flex-1 py-2 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition-colors">Ontgrendelen</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Detail Modal -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 space-y-4 animate-fade-in">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <span id="detail-status-badge" class="inline-block px-2.5 py-0.5 text-xs font-semibold rounded-full mb-1.5"></span>
+          <h3 id="detail-title" class="text-xl font-bold text-slate-900"></h3>
+        </div>
+        <button id="detail-close-btn" type="button" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="space-y-2.5 text-sm">
+        <div class="flex items-center gap-2 text-slate-700">
+          <span class="font-semibold text-slate-500 w-24 shrink-0">Periode:</span>
+          <span id="detail-dates" class="font-medium"></span>
+        </div>
+        <div id="detail-guests-row" class="flex items-center gap-2 text-slate-700">
+          <span class="font-semibold text-slate-500 w-24 shrink-0">Gasten:</span>
+          <span id="detail-guests"></span>
+        </div>
+        <div id="detail-note-row" class="flex flex-col gap-1 text-slate-700 pt-1">
+          <span class="font-semibold text-slate-500 text-xs uppercase tracking-wide">Opmerking</span>
+          <p id="detail-note" class="bg-slate-50 rounded-xl p-3 border border-slate-200 text-sm"></p>
+        </div>
+      </div>
+      <div id="detail-admin-actions" class="hidden flex gap-2 pt-2 border-t border-slate-100"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    function bootApp() {
+      'use strict';
+
+      const ADMIN_PIN = '1234';
+      const COLLECTION_NAME = 'appartement_reserveringen';
+
+      const MONTH_NAMES = [
+        'januari', 'februari', 'maart', 'april', 'mei', 'juni',
+        'juli', 'augustus', 'september', 'oktober', 'november', 'december'
+      ];
+
+      // --- Firebase configuratie & variabelen ---
+      const appId = typeof __app_id !== 'undefined' ? __app_id : 'appartement-planning';
+      const defaultFirebaseConfig = {
+        apiKey: "AIzaSyA2OAqA5r9kYkG4W-a2gYWzWaFTSnK67Sw",
+        authDomain: "appartement-planning.firebaseapp.com",
+        projectId: "appartement-planning",
+        storageBucket: "appartement-planning.firebasestorage.app",
+        messagingSenderId: "571378785577",
+        appId: "1:571378785577:web:2030855bb142405f0aeb38",
+        measurementId: "G-SQGV3NHY4W"
+      };
+      const firebaseConfig = typeof __firebase_config !== 'undefined'
+        ? JSON.parse(__firebase_config)
+        : defaultFirebaseConfig;
+
+      let db = null;
+      let auth = null;
+      let currentUser = null;
+      let bookingsCollectionRef = null;
+      let unsubscribeSnapshot = null;
+
+      // --- Applicatiestatus ---
+      let state = {
+        mode: 'requester',       // 'requester' | 'admin'
+        adminUnlocked: true,
+        currentYear: new Date().getFullYear(),
+        currentMonth: new Date().getMonth(), // 0-11
+        selectedStart: null,     // 'YYYY-MM-DD'
+        selectedEnd: null,       // 'YYYY-MM-DD'
+        bookings: []
+      };
+
+      // --- Datum hulpfuncties (lokaal, geen tijdzoneverschuiving) ---
+      function toISODate(date) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function parseISODate(str) {
+        const [y, m, d] = str.split('-').map(Number);
+        return new Date(y, m - 1, d);
+      }
+
+      function formatNL(isoStr) {
+        if (!isoStr) return '';
+        const d = parseISODate(isoStr);
+        return d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' });
+      }
+
+      function formatShortNL(isoStr) {
+        if (!isoStr) return '';
+        const d = parseISODate(isoStr);
+        return d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
+      }
+
+      function addDays(date, days) {
+        const copy = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        copy.setDate(copy.getDate() + days);
+        return copy;
+      }
+
+      // --- Voorbeelddata rond de huidige maand ---
+      function createSampleBookings() {
+        const today = new Date();
+        const y = today.getFullYear();
+        const m = today.getMonth();
+
+        const dayInMonth = (offsetDays) => toISODate(addDays(new Date(y, m, 1), offsetDays));
+
+        return [
+          {
+            title: 'Eigen verblijf',
+            start: dayInMonth(2),
+            end: dayInMonth(5),
+            guests: 2,
+            note: 'Even bijtanken en kleine klusjes doen.',
+            status: 'blocked',
+            createdAt: Date.now()
+          },
+          {
+            title: 'Sanne & Pieter',
+            start: dayInMonth(10),
+            end: dayInMonth(14),
+            guests: 4,
+            note: 'Kinderbedje graag klaarzetten.',
+            status: 'approved',
+            createdAt: Date.now()
+          },
+          {
+            title: 'Bram',
+            start: dayInMonth(18),
+            end: dayInMonth(20),
+            guests: 2,
+            note: 'Weekendje met vrienden.',
+            status: 'pending',
+            createdAt: Date.now()
+          },
+          {
+            title: 'Verhuur (buren)',
+            start: dayInMonth(24),
+            end: dayInMonth(27),
+            guests: 3,
+            note: 'Sleutel ligt in het sleutelkastje.',
+            status: 'blocked',
+            createdAt: Date.now()
+          }
+        ];
+      }
+
+      // --- Statusindicator bijwerken ---
+      function setSyncStatus(status, text) {
+        const badge = document.getElementById('sync-status-badge');
+        const dot = document.getElementById('sync-status-dot');
+        const label = document.getElementById('sync-status-text');
+        if (!badge || !dot || !label) return;
+
+        label.textContent = text;
+        if (status === 'live') {
+          badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+          dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+        } else if (status === 'error') {
+          badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200';
+          dot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
+        } else {
+          badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200';
+          dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
+        }
+      }
+
+      // --- Firebase initialiseren & Auth eerst uitvoeren ---
+      async function initFirebase() {
+        if (!firebaseConfig) {
+          setSyncStatus('error', 'Demo (lokaal)');
+          state.bookings = createSampleBookings().map((b, i) => ({ ...b, id: 'demo_' + i }));
+          renderAll();
+          return;
+        }
+
+        try {
+          const app = initializeApp(firebaseConfig);
+          db = getFirestore(app);
+          auth = getAuth(app);
+
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            const cred = await signInWithCustomToken(auth, __initial_auth_token);
+            currentUser = cred.user;
+          } else {
+            const cred = await signInAnonymously(auth);
+            currentUser = cred.user;
+          }
+
+          if (!currentUser) {
+            setSyncStatus('error', 'Auth mislukt');
+            return;
+          }
+
+          bookingsCollectionRef = collection(db, 'artifacts', appId, 'public', 'data', COLLECTION_NAME);
+
+          unsubscribeSnapshot = onSnapshot(
+            bookingsCollectionRef,
+            async (snapshot) => {
+              const items = [];
+              snapshot.forEach((docSnap) => {
+                items.push({ id: docSnap.id, ...docSnap.data() });
+              });
+
+              state.bookings = items;
+              setSyncStatus('live', 'Live via Firebase');
+              renderAll();
+
+              if (snapshot.empty && !sessionStorage.getItem('seeded_demo_' + appId)) {
+                sessionStorage.setItem('seeded_demo_' + appId, '1');
+                await seedSampleData();
+              }
+            },
+            (error) => {
+              console.error('Firestore onSnapshot fout:', error);
+              setSyncStatus('error', 'Sync fout');
+              showToast('Kan geen live verbinding maken met de database.', 'error');
+            }
+          );
+        } catch (err) {
+          console.error('Firebase initialisatiefout:', err);
+          setSyncStatus('error', 'Verbinding mislukt');
+          showToast('Fout bij verbinden met Firebase.', 'error');
+        }
+      }
+
+      async function seedSampleData() {
+        if (!currentUser || !bookingsCollectionRef) return;
+        try {
+          const samples = createSampleBookings();
+          for (const sample of samples) {
+            await addDoc(bookingsCollectionRef, sample);
+          }
+        } catch (err) {
+          console.error('Fout bij aanmaken voorbeelddata:', err);
+        }
+      }
+
+      // --- Overlapcontrole ---
+      function rangesOverlap(startA, endA, startB, endB) {
+        return startA <= endB && endA >= startB;
+      }
+
+      function findOverlaps(start, end, statusesToCheck = ['approved', 'blocked'], excludeId = null) {
+        if (!start || !end) return [];
+        return state.bookings.filter(b =>
+          b.id !== excludeId &&
+          statusesToCheck.includes(b.status) &&
+          rangesOverlap(start, end, b.start, b.end)
+        );
+      }
+
+      // --- Toast meldingen ---
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+        const colors = {
+          success: 'bg-emerald-600 text-white',
+          error: 'bg-rose-600 text-white',
+          warning: 'bg-amber-500 text-white',
+          info: 'bg-slate-900 text-white'
+        };
+        const el = document.createElement('div');
+        el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-sm font-medium animate-fade-in ${colors[type] || colors.info}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => el.remove(), 250);
+        }, 3200);
+      }
+
+      // --- Status styling helper ---
+      function getStatusMeta(status) {
+        switch (status) {
+          case 'approved':
+            return {
+              label: 'Goedgekeurd',
+              chip: 'bg-emerald-100 text-emerald-800 border-emerald-300 hover:bg-emerald-200',
+              badge: 'bg-emerald-100 text-emerald-800',
+              dot: 'bg-emerald-500'
+            };
+          case 'pending':
+            return {
+              label: 'In aanvraag',
+              chip: 'bg-amber-100 text-amber-800 border-amber-300 hover:bg-amber-200',
+              badge: 'bg-amber-100 text-amber-800',
+              dot: 'bg-amber-500'
+            };
+          case 'blocked':
+          default:
+            return {
+              label: 'Bezet / Eigenaar',
+              chip: 'bg-rose-100 text-rose-800 border-rose-300 hover:bg-rose-200',
+              badge: 'bg-rose-100 text-rose-800',
+              dot: 'bg-rose-500'
+            };
+        }
+      }
+
+      // --- DOM elementen ---
+      const els = {
+        modeRequesterBtn: document.getElementById('mode-requester-btn'),
+        modeAdminBtn: document.getElementById('mode-admin-btn'),
+        pendingBadge: document.getElementById('pending-badge'),
+        requesterPanel: document.getElementById('requester-panel'),
+        requesterOverview: document.getElementById('requester-overview'),
+        adminPanel: document.getElementById('admin-panel'),
+        calendarMonthTitle: document.getElementById('calendar-month-title'),
+        calendarGrid: document.getElementById('calendar-grid'),
+        prevMonthBtn: document.getElementById('prev-month-btn'),
+        nextMonthBtn: document.getElementById('next-month-btn'),
+        todayBtn: document.getElementById('today-btn'),
+        selectionHintBar: document.getElementById('selection-hint-bar'),
+        selectionHintText: document.getElementById('selection-hint-text'),
+        clearSelectionBtn: document.getElementById('clear-selection-btn'),
+        requestForm: document.getElementById('request-form'),
+        reqName: document.getElementById('req-name'),
+        reqStart: document.getElementById('req-start'),
+        reqEnd: document.getElementById('req-end'),
+        reqGuests: document.getElementById('req-guests'),
+        reqNote: document.getElementById('req-note'),
+        reqOverlapWarning: document.getElementById('req-overlap-warning'),
+        reqOverlapText: document.getElementById('req-overlap-text'),
+        reqSubmitBtn: document.getElementById('req-submit-btn'),
+        pendingCountPill: document.getElementById('pending-count-pill'),
+        pendingList: document.getElementById('pending-list'),
+        blockForm: document.getElementById('block-form'),
+        blockTitle: document.getElementById('block-title'),
+        blockStart: document.getElementById('block-start'),
+        blockEnd: document.getElementById('block-end'),
+        blockNote: document.getElementById('block-note'),
+        allBookingsList: document.getElementById('all-bookings-list'),
+        requesterBookingsList: document.getElementById('requester-bookings-list'),
+        resetDemoBtn: document.getElementById('reset-demo-btn'),
+        pinModal: document.getElementById('pin-modal'),
+        pinForm: document.getElementById('pin-form'),
+        pinInput: document.getElementById('pin-input'),
+        pinError: document.getElementById('pin-error'),
+        pinCancelBtn: document.getElementById('pin-cancel-btn'),
+        pinCancelX: document.getElementById('pin-cancel-x'),
+        detailModal: document.getElementById('detail-modal'),
+        detailCloseBtn: document.getElementById('detail-close-btn'),
+        detailStatusBadge: document.getElementById('detail-status-badge'),
+        detailTitle: document.getElementById('detail-title'),
+        detailDates: document.getElementById('detail-dates'),
+        detailGuestsRow: document.getElementById('detail-guests-row'),
+        detailGuests: document.getElementById('detail-guests'),
+        detailNoteRow: document.getElementById('detail-note-row'),
+        detailNote: document.getElementById('detail-note'),
+        detailAdminActions: document.getElementById('detail-admin-actions')
+      };
+
+      function renderAll() {
+        renderModeUI();
+        renderCalendar();
+        renderSelectionHint();
+        checkRequestOverlap();
+        renderPendingList();
+        renderBookingsOverview();
+      }
+
+      function renderModeUI() {
+        const isAdmin = state.mode === 'admin';
+        if (isAdmin) {
+          els.modeAdminBtn?.classList.add('bg-white', 'text-indigo-700', 'shadow-sm');
+          els.modeAdminBtn?.classList.remove('text-slate-600');
+          els.modeRequesterBtn?.classList.remove('bg-white', 'text-indigo-700', 'shadow-sm');
+          els.modeRequesterBtn?.classList.add('text-slate-600');
+          els.requesterPanel?.classList.add('hidden');
+          els.requesterOverview?.classList.add('hidden');
+          els.adminPanel?.classList.remove('hidden');
+          els.adminPanel?.classList.add('flex');
+        } else {
+          els.modeRequesterBtn?.classList.add('bg-white', 'text-indigo-700', 'shadow-sm');
+          els.modeRequesterBtn?.classList.remove('text-slate-600');
+          els.modeAdminBtn?.classList.remove('bg-white', 'text-indigo-700', 'shadow-sm');
+          els.modeAdminBtn?.classList.add('text-slate-600');
+          els.requesterPanel?.classList.remove('hidden');
+          els.requesterOverview?.classList.remove('hidden');
+          els.adminPanel?.classList.add('hidden');
+          els.adminPanel?.classList.remove('flex');
+        }
+
+        const pendingCount = state.bookings.filter(b => b.status === 'pending').length;
+        if (els.pendingCountPill) els.pendingCountPill.textContent = pendingCount;
+        if (els.pendingBadge) {
+          if (pendingCount > 0) {
+            els.pendingBadge.textContent = pendingCount;
+            els.pendingBadge.classList.remove('hidden');
+          } else {
+            els.pendingBadge.classList.add('hidden');
+          }
+        }
+      }
+
+      function renderCalendar() {
+        if (!els.calendarMonthTitle || !els.calendarGrid) return;
+        els.calendarMonthTitle.textContent = `${MONTH_NAMES[state.currentMonth]} ${state.currentYear}`;
+        els.calendarGrid.innerHTML = '';
+
+        const todayISO = toISODate(new Date());
+        const firstDayOfMonth = new Date(state.currentYear, state.currentMonth, 1);
+        const daysInMonth = new Date(state.currentYear, state.currentMonth + 1, 0).getDate();
+        const startOffset = (firstDayOfMonth.getDay() + 6) % 7;
+        const totalCells = Math.ceil((startOffset + daysInMonth) / 7) * 7;
+
+        for (let i = 0; i < totalCells; i++) {
+          const cellDate = new Date(state.currentYear, state.currentMonth, 1 - startOffset + i);
+          const iso = toISODate(cellDate);
+          const isCurrentMonth = cellDate.getMonth() === state.currentMonth;
+          const isToday = iso === todayISO;
+
+          const cell = document.createElement('div');
+          const isSelected = state.selectedStart && state.selectedEnd
+            ? (iso >= state.selectedStart && iso <= state.selectedEnd)
+            : (iso === state.selectedStart);
+
+          cell.className = [
+            'min-h-[82px] sm:min-h-[104px] p-1 sm:p-1.5 flex flex-col gap-1 transition-colors cursor-pointer relative',
+            isCurrentMonth ? 'bg-white hover:bg-slate-50' : 'bg-slate-50/70 text-slate-400 hover:bg-slate-100/70',
+            isSelected ? 'ring-2 ring-inset ring-indigo-500 bg-indigo-50/50 hover:bg-indigo-50/70' : ''
+          ].join(' ');
+
+          cell.dataset.date = iso;
+
+          const numRow = document.createElement('div');
+          numRow.className = 'flex items-center justify-between';
+          const numSpan = document.createElement('span');
+          numSpan.textContent = cellDate.getDate();
+          numSpan.className = isToday
+            ? 'w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center'
+            : `text-xs font-semibold px-1 ${isCurrentMonth ? 'text-slate-700' : 'text-slate-400'}`;
+          numRow.appendChild(numSpan);
+          cell.appendChild(numRow);
+
+          const dayBookings = state.bookings.filter(b => iso >= b.start && iso <= b.end);
+          const listWrap = document.createElement('div');
+          listWrap.className = 'flex flex-col gap-0.5 overflow-hidden';
+
+          dayBookings.slice(0, 3).forEach(booking => {
+            const meta = getStatusMeta(booking.status);
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = `w-full text-left px-1.5 py-0.5 rounded border text-[10px] sm:text-[11px] font-medium truncate transition-colors ${meta.chip}`;
+            chip.textContent = booking.title;
+            chip.title = `${booking.title} (${meta.label}: ${formatShortNL(booking.start)} - ${formatShortNL(booking.end)})`;
+            chip.addEventListener('click', (e) => {
+              e.stopPropagation();
+              openDetailModal(booking);
+            });
+            listWrap.appendChild(chip);
+          });
+
+          if (dayBookings.length > 3) {
+            const more = document.createElement('span');
+            more.className = 'text-[10px] text-slate-500 px-1 font-medium';
+            more.textContent = `+${dayBookings.length - 3} meer`;
+            listWrap.appendChild(more);
+          }
+
+          cell.appendChild(listWrap);
+          cell.addEventListener('click', () => handleDayClick(iso));
+          els.calendarGrid.appendChild(cell);
+        }
+      }
+
+      function handleDayClick(iso) {
+        if (!state.selectedStart || (state.selectedStart && state.selectedEnd)) {
+          state.selectedStart = iso;
+          state.selectedEnd = null;
+        } else {
+          if (iso < state.selectedStart) {
+            state.selectedEnd = state.selectedStart;
+            state.selectedStart = iso;
+          } else {
+            state.selectedEnd = iso;
+          }
+        }
+
+        const endVal = state.selectedEnd || state.selectedStart;
+        if (state.mode === 'requester') {
+          if (els.reqStart) els.reqStart.value = state.selectedStart;
+          if (els.reqEnd) els.reqEnd.value = endVal;
+        } else {
+          if (els.blockStart) els.blockStart.value = state.selectedStart;
+          if (els.blockEnd) els.blockEnd.value = endVal;
+        }
+
+        renderCalendar();
+        renderSelectionHint();
+        checkRequestOverlap();
+      }
+
+      function renderSelectionHint() {
+        if (!els.selectionHintBar || !els.selectionHintText) return;
+        if (!state.selectedStart) {
+          els.selectionHintBar.classList.add('hidden');
+          return;
+        }
+        els.selectionHintBar.classList.remove('hidden');
+        if (!state.selectedEnd) {
+          els.selectionHintText.textContent = `Begindatum gekozen: ${formatNL(state.selectedStart)}. Klik nu op een einddatum.`;
+        } else {
+          els.selectionHintText.textContent = `Geselecteerde periode: ${formatNL(state.selectedStart)} t/m ${formatNL(state.selectedEnd)}.`;
+        }
+      }
+
+      function checkRequestOverlap() {
+        if (!els.reqStart || !els.reqEnd || !els.reqOverlapWarning || !els.reqOverlapText || !els.reqSubmitBtn) return;
+        const start = els.reqStart.value;
+        const end = els.reqEnd.value;
+
+        if (!start || !end || end < start) {
+          els.reqOverlapWarning.classList.add('hidden');
+          els.reqSubmitBtn.disabled = false;
+          return;
+        }
+
+        const conflicts = findOverlaps(start, end, ['approved', 'blocked']);
+        if (conflicts.length > 0) {
+          const names = conflicts.map(c => `"${c.title}" (${formatShortNL(c.start)}–${formatShortNL(c.end)})`).join(', ');
+          els.reqOverlapText.textContent = `Overlap met: ${names}. Kies een andere periode.`;
+          els.reqOverlapWarning.classList.remove('hidden');
+          els.reqSubmitBtn.disabled = true;
+        } else {
+          els.reqOverlapWarning.classList.add('hidden');
+          els.reqSubmitBtn.disabled = false;
+        }
+      }
+
+      function renderPendingList() {
+        if (!els.pendingList) return;
+        const pending = state.bookings
+          .filter(b => b.status === 'pending')
+          .sort((a, b) => a.start.localeCompare(b.start));
+
+        els.pendingList.innerHTML = '';
+
+        if (pending.length === 0) {
+          els.pendingList.innerHTML = '<p class="text-xs text-slate-400 italic py-2 text-center">Geen openstaande aanvragen.</p>';
+          return;
+        }
+
+        pending.forEach(item => {
+          const card = document.createElement('div');
+          card.className = 'p-3 rounded-xl border border-amber-200 bg-amber-50/60 space-y-2';
+          const conflicts = findOverlaps(item.start, item.end, ['approved', 'blocked'], item.id);
+
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="text-sm font-bold text-slate-900">${escapeHtml(item.title)}</p>
+                <p class="text-xs text-slate-600">${formatShortNL(item.start)} t/m ${formatShortNL(item.end)} · ${item.guests || 1} pers.</p>
+              </div>
+              <span class="px-2 py-0.5 text-[10px] font-semibold bg-amber-200/80 text-amber-900 rounded-full">Aanvraag</span>
+            </div>
+            ${item.note ? `<p class="text-xs text-slate-600 bg-white/70 rounded-lg px-2 py-1 border border-amber-100">${escapeHtml(item.note)}</p>` : ''}
+            ${conflicts.length > 0 ? `<p class="text-[11px] text-rose-700 font-medium">Let op: overlapt met ${escapeHtml(conflicts[0].title)}.</p>` : ''}
+            <div class="flex gap-2 pt-1">
+              <button type="button" data-action="approve" class="flex-1 py-1.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition-colors">Goedkeuren</button>
+              <button type="button" data-action="reject" class="flex-1 py-1.5 px-3 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold rounded-lg transition-colors">Afwijzen</button>
+            </div>
+          `;
+
+          card.querySelector('[data-action="approve"]').addEventListener('click', () => approveBooking(item.id));
+          card.querySelector('[data-action="reject"]').addEventListener('click', () => deleteBooking(item.id, 'Aanvraag afgewezen en verwijderd.'));
+          els.pendingList.appendChild(card);
+        });
+      }
+
+      function renderBookingsOverview() {
+        if (!els.allBookingsList || !els.requesterBookingsList) return;
+        const sorted = [...state.bookings].sort((a, b) => a.start.localeCompare(b.start));
+
+        els.allBookingsList.innerHTML = '';
+        if (sorted.length === 0) {
+          els.allBookingsList.innerHTML = '<p class="text-xs text-slate-400 italic text-center py-2">Nog geen boekingen.</p>';
+        } else {
+          sorted.forEach(item => {
+            const meta = getStatusMeta(item.status);
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-100 bg-slate-50 hover:bg-slate-100/80 transition-colors';
+            row.innerHTML = `
+              <div class="min-w-0 flex items-center gap-2 cursor-pointer flex-1" data-open-detail>
+                <span class="w-2.5 h-2.5 rounded-full shrink-0 ${meta.dot}"></span>
+                <div class="min-w-0">
+                  <p class="text-xs font-semibold text-slate-800 truncate">${escapeHtml(item.title)}</p>
+                  <p class="text-[11px] text-slate-500">${formatShortNL(item.start)} – ${formatShortNL(item.end)}</p>
+                </div>
+              </div>
+              <button type="button" data-delete title="Verwijderen" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            `;
+            row.querySelector('[data-open-detail]').addEventListener('click', () => openDetailModal(item));
+            row.querySelector('[data-delete]').addEventListener('click', () => deleteBooking(item.id, `"${item.title}" verwijderd.`));
+            els.allBookingsList.appendChild(row);
+          });
+        }
+
+        els.requesterBookingsList.innerHTML = '';
+        if (sorted.length === 0) {
+          els.requesterBookingsList.innerHTML = '<p class="text-xs text-slate-400 italic text-center py-2">Alles is momenteel vrij.</p>';
+        } else {
+          sorted.forEach(item => {
+            const meta = getStatusMeta(item.status);
+            const row = document.createElement('button');
+            row.type = 'button';
+            row.className = 'w-full text-left flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-100 hover:bg-slate-50 transition-colors';
+            row.innerHTML = `
+              <div class="min-w-0 flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0 ${meta.dot}"></span>
+                <div class="min-w-0">
+                  <p class="text-xs font-semibold text-slate-800 truncate">${escapeHtml(item.title)}</p>
+                  <p class="text-[11px] text-slate-500">${formatShortNL(item.start)} – ${formatShortNL(item.end)}</p>
+                </div>
+              </div>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${meta.badge}">${meta.label}</span>
+            `;
+            row.addEventListener('click', () => openDetailModal(item));
+            els.requesterBookingsList.appendChild(row);
+          });
+        }
+      }
+
+      // --- Firestore mutaties ---
+      async function approveBooking(id) {
+        if (!currentUser || !db) return;
+        const item = state.bookings.find(b => b.id === id);
+        if (!item) return;
+        try {
+          const docRef = doc(db, 'artifacts', appId, 'public', 'data', COLLECTION_NAME, id);
+          await updateDoc(docRef, { status: 'approved' });
+          showToast(`Aanvraag van ${item.title} goedgekeurd.`, 'success');
+        } catch (err) {
+          console.error('Fout bij goedkeuren:', err);
+          showToast('Kon aanvraag niet goedkeuren.', 'error');
+        }
+      }
+
+      async function deleteBooking(id, msg = 'Verwijderd.') {
+        if (!currentUser || !db) return;
+        try {
+          const docRef = doc(db, 'artifacts', appId, 'public', 'data', COLLECTION_NAME, id);
+          await deleteDoc(docRef);
+          showToast(msg, 'info');
+        } catch (err) {
+          console.error('Fout bij verwijderen:', err);
+          showToast('Kon boeking niet verwijderen.', 'error');
+        }
+      }
+
+      // --- Modals ---
+      function openDetailModal(booking) {
+        const meta = getStatusMeta(booking.status);
+        els.detailStatusBadge.textContent = meta.label;
+        els.detailStatusBadge.className = `inline-block px-2.5 py-0.5 text-xs font-semibold rounded-full mb-1.5 ${meta.badge}`;
+        els.detailTitle.textContent = booking.title;
+        els.detailDates.textContent = `${formatNL(booking.start)} t/m ${formatNL(booking.end)}`;
+
+        if (booking.status === 'blocked') {
+          els.detailGuestsRow.classList.add('hidden');
+        } else {
+          els.detailGuestsRow.classList.remove('hidden');
+          els.detailGuests.textContent = `${booking.guests || 1} personen`;
+        }
+
+        if (booking.note) {
+          els.detailNoteRow.classList.remove('hidden');
+          els.detailNote.textContent = booking.note;
+        } else {
+          els.detailNoteRow.classList.add('hidden');
+        }
+
+        els.detailAdminActions.innerHTML = '';
+        if (state.mode === 'admin') {
+          els.detailAdminActions.classList.remove('hidden');
+          if (booking.status === 'pending') {
+            const approveBtn = document.createElement('button');
+            approveBtn.type = 'button';
+            approveBtn.className = 'flex-1 py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl transition-colors';
+            approveBtn.textContent = 'Goedkeuren';
+            approveBtn.addEventListener('click', () => {
+              approveBooking(booking.id);
+              closeDetailModal();
+            });
+            els.detailAdminActions.appendChild(approveBtn);
+          }
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'flex-1 py-2 px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-sm font-semibold rounded-xl transition-colors';
+          delBtn.textContent = booking.status === 'pending' ? 'Afwijzen' : 'Verwijderen';
+          delBtn.addEventListener('click', () => {
+            deleteBooking(booking.id, `"${booking.title}" verwijderd.`);
+            closeDetailModal();
+          });
+          els.detailAdminActions.appendChild(delBtn);
+        } else {
+          els.detailAdminActions.classList.add('hidden');
+        }
+
+        els.detailModal.classList.remove('hidden');
+      }
+
+      function closeDetailModal() {
+        els.detailModal.classList.add('hidden');
+      }
+
+      function openPinModal() {
+        els.pinError.classList.add('hidden');
+        els.pinInput.value = '';
+        els.pinModal.classList.remove('hidden');
+        setTimeout(() => els.pinInput.focus(), 50);
+      }
+
+      function closePinModal() {
+        els.pinModal.classList.add('hidden');
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      // --- Event Listeners ---
+      els.modeRequesterBtn?.addEventListener('click', () => {
+        state.mode = 'requester';
+        renderAll();
+      });
+
+      els.modeAdminBtn?.addEventListener('click', () => {
+        state.mode = 'admin';
+        renderAll();
+      });
+
+      els.pinForm?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (els.pinInput && els.pinInput.value.trim() === ADMIN_PIN) {
+          state.adminUnlocked = true;
+          state.mode = 'admin';
+          closePinModal();
+          showToast('Beheerdersmodus geactiveerd.', 'success');
+          renderAll();
+        } else {
+          els.pinError?.classList.remove('hidden');
+          els.pinInput?.select();
+        }
+      });
+
+      els.pinCancelBtn?.addEventListener('click', closePinModal);
+      els.pinCancelX?.addEventListener('click', closePinModal);
+      els.detailCloseBtn?.addEventListener('click', closeDetailModal);
+      els.detailModal?.addEventListener('click', (e) => {
+        if (e.target === els.detailModal) closeDetailModal();
+      });
+
+      els.prevMonthBtn?.addEventListener('click', () => {
+        state.currentMonth--;
+        if (state.currentMonth < 0) {
+          state.currentMonth = 11;
+          state.currentYear--;
+        }
+        renderCalendar();
+      });
+
+      els.nextMonthBtn?.addEventListener('click', () => {
+        state.currentMonth++;
+        if (state.currentMonth > 11) {
+          state.currentMonth = 0;
+          state.currentYear++;
+        }
+        renderCalendar();
+      });
+
+      els.todayBtn?.addEventListener('click', () => {
+        const now = new Date();
+        state.currentYear = now.getFullYear();
+        state.currentMonth = now.getMonth();
+        renderCalendar();
+      });
+
+      els.clearSelectionBtn?.addEventListener('click', () => {
+        state.selectedStart = null;
+        state.selectedEnd = null;
+        renderCalendar();
+        renderSelectionHint();
+      });
+
+      els.reqStart?.addEventListener('change', checkRequestOverlap);
+      els.reqEnd?.addEventListener('change', checkRequestOverlap);
+
+      els.requestForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!currentUser || !bookingsCollectionRef) {
+          showToast('Nog niet verbonden met de database.', 'error');
+          return;
+        }
+
+        const title = els.reqName.value.trim();
+        const start = els.reqStart.value;
+        const end = els.reqEnd.value;
+        const guests = parseInt(els.reqGuests.value, 10) || 1;
+        const note = els.reqNote.value.trim();
+
+        if (!title || !start || !end) return;
+        if (end < start) {
+          showToast('De vertrekdatum mag niet vóór de aankomstdatum liggen.', 'error');
+          return;
+        }
+        if (findOverlaps(start, end, ['approved', 'blocked']).length > 0) {
+          showToast('Deze periode overlapt met een bestaande boeking.', 'error');
+          return;
+        }
+
+        try {
+          els.reqSubmitBtn.disabled = true;
+          await addDoc(bookingsCollectionRef, {
+            title,
+            start,
+            end,
+            guests,
+            note,
+            status: 'pending',
+            createdAt: Date.now()
+          });
+
+          const d = parseISODate(start);
+          state.currentYear = d.getFullYear();
+          state.currentMonth = d.getMonth();
+          state.selectedStart = null;
+          state.selectedEnd = null;
+          els.requestForm.reset();
+          els.reqGuests.value = 2;
+
+          showToast('Aanvraag verzonden! Staat nu op "In aanvraag".', 'warning');
+        } catch (err) {
+          console.error('Fout bij opslaan aanvraag:', err);
+          showToast('Kon aanvraag niet opslaan.', 'error');
+        } finally {
+          els.reqSubmitBtn.disabled = false;
+        }
+      });
+
+      document.querySelectorAll('.quick-title-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (els.blockTitle) els.blockTitle.value = btn.dataset.quickTitle;
+        });
+      });
+
+      els.blockForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!currentUser || !bookingsCollectionRef) {
+          showToast('Nog niet verbonden met de database.', 'error');
+          return;
+        }
+
+        const title = els.blockTitle.value.trim();
+        const start = els.blockStart.value;
+        const end = els.blockEnd.value;
+        const note = els.blockNote.value.trim();
+
+        if (!title || !start || !end) return;
+        if (end < start) {
+          showToast('De einddatum mag niet vóór de begindatum liggen.', 'error');
+          return;
+        }
+
+        try {
+          await addDoc(bookingsCollectionRef, {
+            title,
+            start,
+            end,
+            guests: 0,
+            note,
+            status: 'blocked',
+            createdAt: Date.now()
+          });
+
+          const d = parseISODate(start);
+          state.currentYear = d.getFullYear();
+          state.currentMonth = d.getMonth();
+          state.selectedStart = null;
+          state.selectedEnd = null;
+          els.blockForm.reset();
+
+          showToast(`Periode geblokkeerd als "${title}".`, 'success');
+        } catch (err) {
+          console.error('Fout bij blokkeren:', err);
+          showToast('Kon periode niet blokkeren.', 'error');
+        }
+      });
+
+      els.resetDemoBtn?.addEventListener('click', async () => {
+        if (!currentUser || !bookingsCollectionRef) return;
+        try {
+          const snap = await getDocs(bookingsCollectionRef);
+          for (const d of snap.docs) {
+            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', COLLECTION_NAME, d.id));
+          }
+          await seedSampleData();
+          showToast('Voorbeelddata hersteld in de cloud.', 'info');
+        } catch (err) {
+          console.error('Fout bij resetten:', err);
+          showToast('Kon voorbeelddata niet herstellen.', 'error');
+        }
+      });
+
+      // --- Start ---
+      renderAll();
+      initFirebase();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootApp);
+    } else {
+      bootApp();
+    }
+  </script>
+</body>
+</html>
