@@ -1250,20 +1250,15 @@
 (() => {
   const start = document.getElementById('req-start');
   const einde = document.getElementById('req-end');
-  let auto = '';
   const zet = () => {
     if (!start.value) return;
-    einde.min = start.value;
-    if (einde.value && einde.value !== auto && einde.value >= start.value) return;
     const d = new Date(start.value + 'T12:00:00Z');
     d.setUTCDate(d.getUTCDate() + 1);
-    auto = einde.value = d.toISOString().slice(0, 10);
-    einde.dispatchEvent(new Event('input', { bubbles: true }));
-    einde.dispatchEvent(new Event('change', { bubbles: true }));
+    einde.value = d.toISOString().slice(0, 10);
+    einde.dispatchEvent(new Event('change'));
   };
   start.addEventListener('input', zet);
   start.addEventListener('change', zet);
-  document.getElementById('request-form').addEventListener('reset', () => { auto = ''; einde.min = ''; });
 })();
 </script>
 </body>
